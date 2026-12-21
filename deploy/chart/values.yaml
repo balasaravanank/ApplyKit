@@ -16,6 +16,8 @@ ingress:
   host: ""
   tlsSecret: ""
   annotations: {}
+# kubectl create secret generic applykit-admin --from-literal=secret=$(openssl rand -base64 32)
+adminSecret: ""
 ai:
   enabled: false
   existingSecret: ""

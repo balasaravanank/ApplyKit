@@ -51,6 +51,7 @@ spec:
             timeoutSeconds: 3
           env:
             - {name: AI_ENABLED, value: {{ .Values.ai.enabled | quote }}}
+            - {name: ADMIN_SECRET, valueFrom: {secretKeyRef: {name: {{ .Release.Name }}-admin, key: secret, optional: true}}}
             {{- if .Values.ai.enabled }}
             - {name: MODEL, value: {{ .Values.ai.model | quote }}}
             - {name: MAX_INFLIGHT, value: {{ .Values.ai.maxInflight | quote }}}
