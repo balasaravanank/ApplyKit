@@ -77,8 +77,9 @@ export function gateway(env=process.env){
  const server=createServer({requestTimeout:15000,headersTimeout:10000,maxHeaderSize:8192},async(req,res)=>{
    const send=(status,data,kind='application/json')=>{
      if(res.destroyed||res.writableEnded)return
+     const isAdmin=route==='/admin'
      res.writeHead(status,{'Content-Type':kind+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
-       'Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"})
+       'Referrer-Policy':'no-referrer','Content-Security-Policy':isAdmin?"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'":"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"})
      res.end(kind==='application/json'?JSON.stringify(data):data)
    }
    const route=req.url
