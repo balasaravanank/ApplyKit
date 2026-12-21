@@ -9,4 +9,10 @@ assert.equal(read('Ángel D’Souza\n2018 - 2021\n2021 - 2025').last,'D’Souza'
 assert.equal(read('lucy1234567890@example.com').phone,undefined)
 assert.equal(read('Skills\nPython, SQL\nJava, Kotlin').location,undefined)
 assert.equal(read('EXPERIENCE\nFrontend Developer\nAtlas Inc.\nMay 2018 - June 2022').company,'Atlas Inc.')
+// labeled email
+assert.equal(read('Jane Doe\nE-mail: jane@example.com\n').email,'jane@example.com','labeled email')
+// degree + institution on one line
+const edu1=read('Jane Doe\nEducation\nB.Tech, IIT Madras | 2022\n')
+assert.equal(edu1.degree,'B.Tech','inline degree')
+assert.equal(edu1.school,'IIT Madras','inline school')
 console.log('parser tests passed')

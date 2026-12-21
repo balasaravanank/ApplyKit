@@ -154,6 +154,16 @@ export function parse(text){
  p.school ||= edu.split(/\n|\s+[–—-]\s+|[|,]/).find(l=>schoolPattern.test(l))?.trim()
  const degree=edu.match(/\b(bachelor(?:'s)?(?: of \w+)?|master(?:'s)?(?: of \w+)?|[bm]\.?\s?(?:tech|sc|s|a|e|ba|ca)|ph\.?d|diploma)\b\.?\s*(?:(?:in|of)\s+)?([^\n,|–—\d]*)/i)
  if(degree){p.degree ||= degree[1];const major=degree[2].replace(/^\s*[-(]\s*|\s*[-)]\s*$/g,'').trim();if(!/university|college|institute/i.test(major))p.major ||= major}
+ // fallback: "Degree, Institution" on one line e.g. "B.Tech, IIT Madras"
+ if(!p.school||!p.degree){
+   for(const line of edu.split('\n')){
+     const m=line.match(/^((?:bachelor|master|b\.?\s?tech|m\.?\s?tech|b\.?sc|m\.?sc|ph\.?d|diploma)[^,|–—\n]{0,40}),\s*([^,|–—\n]{3,60})/i)
+     if(m){
+       p.degree||=m[1].trim()
+       if(schoolPattern.test(m[2])||/\b(?:iit|nit|iim|bits)\b/i.test(m[2]))p.school||=m[2].replace(/\s*[|]\s*.*/,'').trim()
+     }
+   }
+ }
  const years=edu.match(/\b(?:19|20)\d{2}\b/g)
  if(years)p.grad ||= years.slice(0,2).sort().at(-1)
  p.gpa=text.match(/\bc?gpa\s*[:=-]?\s*(\d{1,2}(?:\.\d+)?)/i)?.[1]
