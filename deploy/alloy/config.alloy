@@ -1,0 +1,16 @@
+prometheus.scrape "applykit" {
+  targets = [{"__address__" = "gateway:8080"}]
+  forward_to = [prometheus.remote_write.grafana.receiver]
+  scrape_interval = "15s"
+  metrics_path = "/metrics"
+}
+
+prometheus.remote_write "grafana" {
+  endpoint {
+    url = env("GRAFANA_PUSH_URL")
+    basic_auth {
+      username = env("GRAFANA_USER")
+      password = env("GRAFANA_TOKEN")
+    }
+  }
+}

@@ -1,0 +1,17 @@
+services:
+  alloy:
+    image: grafana/alloy:latest
+    command: run /etc/alloy/config.alloy
+    volumes:
+      - ./deploy/alloy/config.alloy:/etc/alloy/config.alloy:ro
+    environment:
+      GRAFANA_PUSH_URL: "${GRAFANA_PUSH_URL}"
+      GRAFANA_USER: "${GRAFANA_USER}"
+      GRAFANA_TOKEN: "${GRAFANA_TOKEN}"
+    restart: unless-stopped
+    cap_drop: [ALL]
+    mem_limit: 128m
+    logging:
+      options:
+        max-size: 5m
+        max-file: "2"

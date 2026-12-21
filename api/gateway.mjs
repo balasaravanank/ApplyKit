@@ -74,6 +74,26 @@ export function gateway(env=process.env){
    const route=req.url
    try{
      if(req.method==='GET'&&route==='/healthz')return send(200,{live:true})
+     if(req.method==='GET'&&route==='/metrics'){
+       const s=server.snapshot()
+       return send(200,[
+         '# HELP applykit_requests_total Total AI match requests',
+         '# TYPE applykit_requests_total counter',
+         `applykit_requests_total ${s.requests}`,
+         '# HELP applykit_success_total Successful AI matches',
+         '# TYPE applykit_success_total counter',
+         `applykit_success_total ${s.success}`,
+         '# HELP applykit_rejected_total Rejected requests (auth/rate limit)',
+         '# TYPE applykit_rejected_total counter',
+         `applykit_rejected_total ${s.rejected}`,
+         '# HELP applykit_errors_total Server errors',
+         '# TYPE applykit_errors_total counter',
+         `applykit_errors_total ${s.errors}`,
+         '# HELP applykit_inflight Current inflight AI requests',
+         '# TYPE applykit_inflight gauge',
+         `applykit_inflight ${s.inflight}`,
+       ].join('\n')+'\n','text/plain; version=0.0.4')
+     }
      if(req.method==='GET'&&route==='/readyz'){
        if(ai)try{refresh()}catch{return send(503,{ready:false})}
        return send(draining?503:200,{ready:!draining,matching:ai})
