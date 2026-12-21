@@ -15,27 +15,68 @@ form{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:1rem 0}
 input{padding:8px 12px;border:1px solid #d0cfe8;border-radius:8px;font:inherit;width:160px}
 button{padding:8px 16px;background:#5846d9;color:#fff;border:none;border-radius:8px;cursor:pointer;font:inherit}
 button.rev{background:#e53935}
+button.sec{background:#fff;color:#5846d9;border:1px solid #5846d9}
 #key{background:#1b1c37;color:#a3ffa3;padding:12px 16px;border-radius:8px;font-family:monospace;word-break:break-all;display:none;margin:1rem 0}
 #msg{color:#e53935;margin:.5rem 0;min-height:1.2em}
+#login{display:flex;flex-direction:column;gap:12px;max-width:360px;background:#fff;padding:28px;border-radius:16px;border:1px solid #e2e1ef;margin:10vh auto}
+#login h2{margin:0}
+#login input{width:100%;box-sizing:border-box}
+#dashboard{display:none}
 </style>
 <b>ApplyKit</b> <span style="color:#505472;font-size:.9rem">Admin</span>
-<h1>Dashboard</h1>
-<h2>Live stats</h2>
-<div class="card" id="stats"><div class="stat"><div class="n">…</div><div class="l">loading</div></div></div>
-<h2>Users</h2>
-<table><thead><tr><th>ID</th><th>Expires</th><th></th></tr></thead><tbody id="users"><tr><td colspan="3">Loading…</td></tr></tbody></table>
-<h2>Invite user</h2>
-<form id="grantForm">
-  <input name="id" placeholder="User ID" required pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}">
-  <input name="days" type="number" value="30" min="1" max="365" style="width:80px">
-  <button type="submit">Generate key</button>
-</form>
-<div id="key"></div>
-<div id="msg"></div>
+
+<div id="login">
+  <h2>Sign in</h2>
+  <input id="secretInput" type="password" placeholder="Admin secret" autofocus>
+  <button onclick="signin()">Continue</button>
+  <div id="loginMsg" style="color:#e53935;font-size:.9rem"></div>
+</div>
+
+<div id="dashboard">
+  <h1>Dashboard</h1>
+  <button class="sec" onclick="signout()" style="float:right;margin-top:-2.5rem">Sign out</button>
+  <h2>Live stats</h2>
+  <div class="card" id="stats"></div>
+  <h2>Users</h2>
+  <table><thead><tr><th>ID</th><th>Expires</th><th></th></tr></thead><tbody id="users"></tbody></table>
+  <h2>Invite user</h2>
+  <form id="grantForm">
+    <input name="id" placeholder="User ID" required pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}">
+    <input name="days" type="number" value="30" min="1" max="365" style="width:80px">
+    <button type="submit">Generate key</button>
+  </form>
+  <div id="key"></div>
+  <div id="msg"></div>
+</div>
+
 <script>
-const tok=()=>sessionStorage.getItem('admin_token')||(sessionStorage.setItem('admin_token',prompt('Admin secret:')||''),sessionStorage.getItem('admin_token'))
+const tok=()=>sessionStorage.getItem('admin_token')||''
 const h=()=>({'content-type':'application/json',authorization:'Bearer '+tok()})
 const fmt=ms=>ms?new Date(ms).toLocaleDateString():'—'
+
+async function signin(){
+  const secret=document.getElementById('secretInput').value.trim()
+  if(!secret)return
+  sessionStorage.setItem('admin_token',secret)
+  const r=await fetch('/admin/stats',{headers:h()})
+  if(r.status===404){
+    sessionStorage.removeItem('admin_token')
+    document.getElementById('loginMsg').textContent='Wrong secret.'
+    return
+  }
+  show()
+}
+document.getElementById('secretInput').addEventListener('keydown',e=>{if(e.key==='Enter')signin()})
+
+function signout(){sessionStorage.removeItem('admin_token');location.reload()}
+
+function show(){
+  document.getElementById('login').style.display='none'
+  document.getElementById('dashboard').style.display='block'
+  load()
+  setInterval(load,15000)
+}
+
 async function load(){
   try{
     const [s,u]=await Promise.all([
@@ -49,14 +90,16 @@ async function load(){
       (u.users?.length?u.users.map(u=>
         `<tr><td>${u.id}</td><td>${fmt(u.expires)}</td><td><button class="rev" onclick="revoke('${u.id}')">Revoke</button></td></tr>`
       ).join(''):'<tr><td colspan="3">No users yet</td></tr>')
-  }catch(e){document.getElementById('msg').textContent='Load failed — wrong secret?'}
+  }catch(e){document.getElementById('msg').textContent='Load failed.'}
 }
+
 async function revoke(id){
   if(!confirm('Revoke '+id+'?'))return
   const r=await fetch('/admin/revoke',{method:'POST',headers:h(),body:JSON.stringify({id})})
   document.getElementById('msg').textContent=r.ok?'Revoked '+id:(await r.json()).hint||'Error'
   if(r.ok)load()
 }
+
 document.getElementById('grantForm').onsubmit=async e=>{
   e.preventDefault()
   const id=e.target.id.value,days=Number(e.target.days.value)
@@ -67,6 +110,6 @@ document.getElementById('grantForm').onsubmit=async e=>{
   else{keyEl.style.display='none';msg.textContent=body.hint||'Error: '+JSON.stringify(body)}
   if(r.ok)load()
 }
-load()
-setInterval(load,15000)
+
+if(tok())show()
 </script>
