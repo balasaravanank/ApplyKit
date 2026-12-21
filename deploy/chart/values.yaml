@@ -1,0 +1,31 @@
+# Set image to your own published image, preferably by digest.
+image: applykit-gateway:3.1.0
+imagePullSecrets: []
+replicas: 2
+resources:
+  requests: { cpu: 100m, memory: 96Mi }
+  limits: { cpu: "1", memory: 256Mi }
+autoscale:
+  enabled: true
+  min: 2
+  max: 6
+  targetCPU: 70
+ingress:
+  enabled: false
+  className: ""
+  host: ""
+  tlsSecret: ""
+  annotations: {}
+ai:
+  enabled: false
+  existingSecret: ""
+  model: "qwen2.5:7b"
+  maxInflight: 2
+  perUserRPM: 10
+  timeoutMS: 60000
+  image: ollama/ollama:0.12.11@sha256:3d8a05e3432d50ea57594fabe971e46cc8fe963a0f9f8c40400bd56cd5388e47
+  storageClass: ""
+  storageSize: 30Gi
+  resources:
+    requests: { cpu: "1", memory: 6Gi }
+    limits: { cpu: "4", memory: 12Gi }

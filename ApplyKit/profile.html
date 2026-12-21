@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>My profile · ApplyKit</title>
+<link rel="stylesheet" href="style.css">
+<header><div class="wrap row"><div class="brand"><img src="icon.png" alt="">ApplyKit</div><span class="secure"><i data-icon="lock"></i>Stored locally</span><button id="save"><i data-icon="check"></i>Save profile</button></div></header>
+<div class="wrap layout">
+<aside><b class="eyebrow">Sections</b><nav id="nav"><a href="#resume"><i data-icon="file"></i>Résumé</a><a href="#shared"><i data-icon="spark"></i>AI settings <span id="stateLabel">Off</span></a></nav>
+<div class="progress"><div class="row"><b>Fields completed</b><span id="count"></span></div><progress id="meter"></progress><small>All fields are optional</small></div>
+<button class="plain" id="clear">Delete saved data</button></aside>
+<main>
+<h1>My profile</h1>
+<p>Manage the details ApplyKit uses on job applications.</p>
+<section id="resume">
+<h2><i data-icon="file"></i>Résumé</h2>
+<input hidden id="upload" type="file" accept=".pdf,.docx,.txt">
+<button id="drop"><span class="paper"><i data-icon="upload"></i></span><span><b>Drop your résumé here</b><small>PDF, DOCX or TXT · Up to 5 MB</small></span><strong>Browse files</strong></button>
+<div id="attached" class="row" hidden><b id="filename"></b><button id="replace" class="plain">Replace</button><button id="remove" class="plain">Remove file</button></div>
+<p role="status" id="message">Review what we find and choose which details to import.</p>
+<details id="raw" hidden><summary>View extracted text</summary><pre id="source"></pre></details>
+</section>
+<form id="fields"></form>
+<section id="questions">
+<h2><i data-icon="chat"></i>Custom questions</h2>
+<p>Paste the question exactly as it appears on a form. Save reusable answers for text fields and dropdowns. Avoid passwords and sensitive information.</p>
+<div id="answers"></div>
+<button id="add">+ Add question</button>
+</section>
+<section id="shared">
+<h2><i data-icon="spark"></i>Shared field matching</h2>
+<p>Optional for invited users. Enter an address and key from an operator you trust. Connecting sends the key to this address. The popup lets you review questions and field names before sharing. Your résumé and saved answers are excluded.</p>
+<div class="server">
+<label>Server address<input type="url" autocomplete="off" id="sharedOrigin" placeholder="https://apply.example.org"></label>
+<label id="tokenRow">Access key<input type="password" autocomplete="off" id="sharedToken" placeholder="ak_…"></label>
+<p id="sharedStatus" role="status"></p>
+<div class="actions"><button id="join">Connect to server</button><button hidden id="leave" class="plain">Disconnect server</button></div>
+</div>
+</section>
+<section id="local">
+<h2><i data-icon="spark"></i>Local AI</h2>
+<p>Use Ollama via 127.0.0.1 to check your résumé and match unfamiliar questions. Review each model input before sending it. With an SSH tunnel, it goes to your server.</p>
+<div class="server"><div class="row"><b>Ollama</b><code>127.0.0.1:11434</code></div>
+<p id="modelStatus" role="status"></p>
+<select aria-label="Local model" hidden id="models"></select>
+<div class="actions"><button id="connect">Connect Ollama</button><button hidden id="disconnect" class="plain">Disconnect</button></div></div>
+<details id="help"><summary>Linux setup</summary>
+<p>Install Ollama. If it is already running as a service, use the systemd instructions in the README. Otherwise, run this in your terminal to allow only this extension in addition to Ollama’s built-in origins.</p>
+<pre id="launch"></pre><button id="copy" class="plain">Copy command</button>
+<p>In a second terminal download a model, then connect and select it above. The selection saves immediately.</p><pre>ollama pull qwen2.5:7b</pre>
+</details>
+</section></main></div>
+<dialog id="review" aria-labelledby="reviewTitle">
+ <div class="row bar"><div><h2 id="reviewTitle">Review résumé</h2><p id="reviewTip"></p></div><button id="cancel" class="plain" aria-label="Cancel import"><i data-icon="close"></i></button></div>
+ <div class="comparison">
+ <div class="found"><label class="all"><input type="checkbox" id="all">Select all fields</label><div id="proposals"></div></div>
+ <div class="original"><b class="eyebrow">Extracted text</b>
+<details hidden id="assist"><summary>Check with local AI</summary>
+<p id="privacy"></p><textarea id="excerpt" aria-label="Text for local model" maxlength="10000"></textarea>
+<button id="analyze">Analyze selection</button>
+<small role="status" id="analysis"></small>
+</details><pre id="original"></pre></div>
+ </div>
+ <div class="row bar"><small>Save your profile after importing.</small><button id="import">Import selected</button></div>
+</dialog>
+<div id="toast" hidden role="status"></div>
+<script type="module" src="profile.js"></script>
+</html>

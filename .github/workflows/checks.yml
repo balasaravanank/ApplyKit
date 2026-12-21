@@ -1,0 +1,39 @@
+name: ApplyKit checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install chromium --no-shell --with-deps
+      - run: npm run release
+      - run: bash deploy/smoke.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: applykit-candidate
+          path: |
+            dist/applykit-store.zip
+            store/
+          if-no-files-found: error
+  kubernetes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.18.6
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache: false
+      - run: go install github.com/yannh/kubeconform/cmd/kubeconform@v0.7.0
+      - run: bash deploy/check.sh

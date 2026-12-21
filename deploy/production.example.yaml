@@ -1,0 +1,15 @@
+# Replace registry, image, hostname and TLS settings before applying.
+image: registry.example.org/team/applykit-gateway:3.1.0
+# imagePullSecrets: [{name: registry-credentials}]
+ingress:
+  enabled: true
+  className: replace-with-installed-class
+  host: apply.example.org
+  tlsSecret: applykit-tls
+# Leave off until the namespace has a Secret named applykit-access.
+ai:
+  enabled: false
+  existingSecret: applykit-access
+  model: qwen2.5:7b
+  maxInflight: 2
+  perUserRPM: 10

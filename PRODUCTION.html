@@ -1,0 +1,203 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>ApplyKit | Multi-user operations</title>
+<style>
+:root{color-scheme:light;--purple:#503fcd}*{box-sizing:border-box}body{font:16px/1.65 system-ui,sans-serif;max-width:960px;padding:32px 38px;margin:0 auto;color:#22263d}h1,h2{letter-spacing:-.035em;line-height:1.21}h1{font-size:36px;margin:18px 0}h2{padding-top:18px;margin-top:36px;border-top:1px solid #dedfeb;font-size:25px}a{color:var(--purple);text-underline-offset:3px}
+header{font-size:13px;color:var(--purple);font-weight:650;letter-spacing:1px}nav{margin-top:18px;background:#f3f2ff;padding:12px 18px;border-radius:13px}nav ul{list-style:none;columns:2;padding:0;margin:0}nav li{font-size:14px;padding:4px 0;break-inside:avoid}nav a{text-decoration:none}nav a:hover{text-decoration:underline}code{font: .91em/1.6 Consolas,monospace;overflow-wrap:anywhere;background:#f1f2fb;border-radius:4px;padding:2px 4px}pre{position:relative;padding:18px 19px;background:#202338;color:white;border-radius:10px;white-space:pre-wrap}pre code{background:none;padding:0;font-size:13.5px}pre button{background:#494f69;color:white;float:right;border:0;padding:6px 10px;border-radius:5px;cursor:pointer;margin-left:12px}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:10px;text-align:left;border:1px solid #dee1eb}th{background:#f6f7fb}li{margin:6px 0}
+@media(max-width:660px){body{padding:18px}nav ul{columns:1}h1{font-size:26px}}@media print{body{font-size:12px;padding:0}pre,pre code{font-size:10px;color:#17183a;background:#f3f4fc}h2{break-after:avoid}pre,table{break-inside:avoid}pre button{display:none}}
+</style>
+<header>APPLYKIT &nbsp; / &nbsp; OPERATIONS GUIDE &nbsp; • &nbsp; 3.1.0</header>
+<h1 id="applykit-310--multi-user-operations">ApplyKit 3.1.0 · Multi-user operations</h1>
+<h2 id="1-choose-what-to-deploy">1. Choose what to deploy</h2>
+<p>Publish the same Chrome extension for all users. Each person keeps a separate profile in their own Chrome profile. Anyone can import a résumé and use ordinary matching without an account, subscription, network AI call or GPU. The extension can also use a personal Ollama instance.</p>
+<p>For your first Linux server, start with Docker Compose. Use the Helm deployment when you have a managed cluster and an operator to run it. They are alternatives. Chrome runs on each user's device. Containers run the shared infrastructure.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Component</th>
+<th>What it handles</th>
+<th>Persistence</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Windows or Linux Chrome</td>
+<td>Résumé parsing, profile, saved answers, form preview, filling and verification</td>
+<td>Browser-local storage. Separate users must use separate Chrome profiles.</td>
+</tr>
+<tr class="even">
+<td>HTTPS gateway</td>
+<td>Practice page, privacy page and optional authenticated field matching</td>
+<td>No profile database. Per-user access list on a read-only mount. Aggregate counters in process.</td>
+</tr>
+<tr class="odd">
+<td>Private Ollama</td>
+<td>Matches field labels to allowed keys</td>
+<td>Downloaded model cache. No public model port.</td>
+</tr>
+<tr class="even">
+<td>Chrome Web Store</td>
+<td>Versioned extension distribution</td>
+<td>Separate release and review process</td>
+</tr>
+</tbody>
+</table>
+<p>The shared feature is invitation-based. Operators issue an individual key per person. There is no self-service signup, billing, profile sync or cross-device history. A browser session key is a bearer credential. People who copy it can act as that user until it expires or is revoked. Use a dedicated, trusted domain and confidential key delivery.</p>
+<h3 id="data-flow">Data flow</h3>
+<ol type="1">
+<li>After a user connects, Chrome sends an access key to the selected HTTPS origin. The gateway verifies its digest and expiration. The key stays in trusted extension session storage. A new browser session or extension reload requires reconnection.</li>
+<li>For unfamiliar fields, the popup previews the exact question metadata. A click sends up to 12 labels, types, temporary IDs and names of suitable saved profile fields. Labels can include personal information. The set of available fields reveals which categories the user saved.</li>
+<li>The server builds a fixed classification prompt. It rejects extra properties and oversized requests. The model does not see the access key, saved answer values or a résumé attachment. The shared API has no résumé upload, model management or general chat route.</li>
+<li>Both sides check field keys against the allowed options. The user must tick each AI suggestion. Automatic page-load fill never calls the model. Chrome looks up the actual answer locally and passes it to the application website. Websites can read answers before submission. ApplyKit never submits applications.</li>
+</ol>
+<p>Use fictional people for testing. Where an operator enables access logs or hosted monitoring, ensure headers, request bodies, URLs with queries and user data are not recorded. Review the privacy policy with your own operator contact, legal basis, service providers, retention periods and deletion process before onboarding users.</p>
+<h2 id="2-first-launch-on-a-linux-host">2. First launch on a Linux host</h2>
+<p>Use a supported Linux system with Docker Engine, Compose v2.24 or newer, Git, curl and Node.js 24. The Node gateway uses built-in modules. The Chrome project also uses npm dependencies for development tests. The Windows upload and Git steps are in GUIDE.md. All Linux commands below assume the project root at ~/applykit.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> ~/applykit</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> version</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> compose version</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> compose config <span class="at">--quiet</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> compose up <span class="at">-d</span> <span class="at">--build</span> <span class="at">--wait</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-fsS</span> http://127.0.0.1:8787/readyz</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> compose ps</span></code></pre></div>
+<p>The basic service returns ready true and matching false. Visit /, /privacy or /practice. The API listens on the server's loopback interface only. From Windows PowerShell, use a tunnel for staging.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode powershell"><code class="sourceCode powershell"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>ssh <span class="op">-</span>N <span class="op">-</span>o ExitOnForwardFailure<span class="op">=</span>yes <span class="op">-</span>L <span class="dv">127.0</span><span class="op">.</span><span class="dv">0.1</span><span class="op">:</span><span class="dv">8787</span><span class="op">:</span><span class="dv">127.0</span><span class="op">.</span><span class="dv">0.1</span><span class="op">:</span><span class="dv">8787</span> YOUR_USER@YOUR_SERVER</span></code></pre></div>
+<p>Open <a href="http://127.0.0.1:8787/practice">http://127.0.0.1:8787/practice</a> in Windows Chrome. Only this exact HTTP loopback origin is permitted for development shared matching. End users use your public HTTPS address and do not need SSH.</p>
+<h2 id="3-optional-shared-ai-and-invitations">3. Optional shared AI and invitations</h2>
+<p>Choose a machine that can fit the model and its context. Defaults are a CPU Ollama service, 4 CPUs and a 12 GiB model-container limit. These are starting settings, not measured capacity. Allow additional RAM for the host and several GB of disk for weights. To trial a smaller model set MODEL=qwen2.5:0.5b in .env. Quality varies. Use downloaded models licensed for your use. Do not give applicants server shell access.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> ~/applykit</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="co"># For a new installation only. Keep your existing .env during upgrades.</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="bu">test</span> <span class="at">-f</span> .env <span class="kw">||</span> <span class="fu">cp</span> .env.example .env</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="ex">node</span> api/access.mjs grant pilot-001 30</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="va">stack</span><span class="op">=</span><span class="va">(</span>docker compose -f compose.yaml -f compose.ai.yaml<span class="va">)</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="st">&quot;</span><span class="va">${stack</span><span class="op">[@]</span><span class="va">}</span><span class="st">&quot;</span> up <span class="at">-d</span> <span class="at">--build</span> <span class="at">--wait</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="st">&quot;</span><span class="va">${stack</span><span class="op">[@]</span><span class="va">}</span><span class="st">&quot;</span> exec <span class="at">-T</span> ollama sh <span class="at">-c</span> <span class="st">&#39;ollama pull &quot;${MODEL_NAME:-qwen2.5:7b}&quot;&#39;</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="st">&quot;</span><span class="va">${stack</span><span class="op">[@]</span><span class="va">}</span><span class="st">&quot;</span> exec <span class="at">-T</span> ollama ollama list</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-fsS</span> http://127.0.0.1:8787/readyz</span></code></pre></div>
+<p>The grant command prints a secret once. Share it privately with one person. The number is its lifetime in days, 1 to 365. Keep the operator ID pseudonymous. The model must be present before the first request. A healthy gateway does not imply model availability. If you change MODEL, pull the new model and recreate the services. Model selection belongs to the operator, not the client.</p>
+<p>The user opens <strong>Edit profile → AI settings → Shared field matching</strong>, enters the trusted address and key and connects. Save an available start date in the profile. On the practice page, inspect the unfamiliar start-date question under <strong>Review with shared AI</strong>, check the payload, click <strong>Match these fields</strong> and review any suggested mapping. If the model returns unknown, complete it manually.</p>
+<h3 id="rotate-and-revoke">Rotate and revoke</h3>
+<div class="sourceCode" id="cb4"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Reissuing for the same ID invalidates the previous key.</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="ex">node</span> api/access.mjs grant pilot-001 30</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="ex">node</span> api/access.mjs revoke pilot-001</span></code></pre></div>
+<p>The file .private/access/users.json contains hashes, user IDs and expiry times. It contains no plaintext keys. Treat it as sensitive. Use a single administrator process for edits, protect and back it up separately, and never commit it. The gateway reads the directory read-only and reloads replacements on subsequent calls. Existing in-flight requests may finish. Revocation is immediate on the next request in Compose. If hosting many tenants or requiring SSO, implement a managed identity provider and shared quotas before broader enrollment.</p>
+<h2 id="4-publish-the-service-over-https">4. Publish the service over HTTPS</h2>
+<p>Use a dedicated domain you control. Set the DNS A record and any AAAA record to the correct host. Allow inbound TCP 80 and 443 for Caddy. Keep port 8787 on localhost, never expose port 11434, and restrict administrative SSH. If an ingress or proxy already owns ports 80 and 443, use it instead of the Caddy overlay. Forward to the local gateway, restrict request size, allow up to 115 seconds upstream, and redact authorization headers.</p>
+<p>Set PUBLIC_HOST in .env to a real hostname without a scheme or path. Review store/privacy.html first. From the Linux checkout run the following for the service with shared matching. For the public site without AI omit the compose.ai.yaml argument.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="va">stack</span><span class="op">=</span><span class="va">(</span>docker compose -f compose.yaml -f compose.ai.yaml -f compose.https.yaml<span class="va">)</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="st">&quot;</span><span class="va">${stack</span><span class="op">[@]</span><span class="va">}</span><span class="st">&quot;</span> config <span class="at">--quiet</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="st">&quot;</span><span class="va">${stack</span><span class="op">[@]</span><span class="va">}</span><span class="st">&quot;</span> up <span class="at">-d</span> <span class="at">--build</span> <span class="at">--wait</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="st">&quot;</span><span class="va">${stack</span><span class="op">[@]</span><span class="va">}</span><span class="st">&quot;</span> ps</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-fsS</span> https://YOUR_HOST/readyz</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-fsS</span> https://YOUR_HOST/privacy</span></code></pre></div>
+<p>Caddy obtains certificates once DNS and network access are ready. Application users enter https://YOUR_HOST in the extension. The service is independent of your SSH session. Keep the same Compose file list for updates. If removing a previously enabled service, explicitly stop that service in the old stack first. Keep the certificates and model volumes. Do not use down -v on a real stack.</p>
+<h2 id="5-kubernetes-rollout-with-helm">5. Kubernetes rollout with Helm</h2>
+<p>Use a dedicated namespace with a working storage class, an ingress controller supporting HTTPS redirection, a TLS certificate and a CNI enforcing NetworkPolicy. The chart uses Kubernetes 1.27+ resources. Use a currently supported Kubernetes release. The gateway defaults to two pods, rolling updates, a disruption budget and CPU scaling from 2 to 6 pods. Metrics Server is needed for autoscaling. Disable autoscale.enabled when unavailable. Restrict who can deploy pods, read Secrets or exec inside this namespace. The single CPU model pod and its ReadWriteOnce model cache are not highly available. The model policy permits inbound access only from matching gateway pods within the namespace. Verify enforcement in staging.</p>
+<h3 id="build-and-publish-your-image">Build and publish your image</h3>
+<p>Use your own registry, immutable release tag and image digest. Authenticate with your registry using your normal secret manager. Run the test gates below before pushing. Only the operator runs these commands.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="va">REGISTRY</span><span class="op">=</span>registry.example.org/team</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="va">IMAGE</span><span class="op">=</span><span class="st">&quot;</span><span class="va">$REGISTRY</span><span class="st">/applykit-gateway:3.1.0&quot;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> build <span class="at">--pull</span> <span class="at">-t</span> <span class="st">&quot;</span><span class="va">$IMAGE</span><span class="st">&quot;</span> .</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> push <span class="st">&quot;</span><span class="va">$IMAGE</span><span class="st">&quot;</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> inspect <span class="at">--format</span><span class="op">=</span><span class="st">&#39;{{index .RepoDigests 0}}&#39;</span> <span class="st">&quot;</span><span class="va">$IMAGE</span><span class="st">&quot;</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="ex">kubectl</span> config current-context</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="ex">kubectl</span> create namespace applykit <span class="at">--dry-run</span><span class="op">=</span>client <span class="at">-o</span> yaml <span class="kw">|</span> <span class="ex">kubectl</span> apply <span class="at">-f</span> <span class="at">-</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="fu">cp</span> deploy/production.example.yaml values-private.yaml</span></code></pre></div>
+<p>For a new install edit values-private.yaml. Use the pushed image reference with its digest. Set your ingress class, hostname, secret and controller-specific timeouts and HTTPS redirect. Provision the TLS Secret in the applykit namespace, using cert-manager or your normal process. Set imagePullSecrets for private registries. Deploy without AI first.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="ex">helm</span> lint deploy/chart <span class="at">-f</span> values-private.yaml</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="ex">helm</span> template applykit deploy/chart <span class="at">-n</span> applykit <span class="at">-f</span> values-private.yaml <span class="kw">|</span> <span class="ex">kubectl</span> apply <span class="at">--dry-run</span><span class="op">=</span>server <span class="at">-n</span> applykit <span class="at">-f</span> <span class="at">-</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="ex">helm</span> upgrade <span class="at">--install</span> applykit deploy/chart <span class="at">--namespace</span> applykit <span class="at">-f</span> values-private.yaml <span class="at">--atomic</span> <span class="at">--timeout</span> 10m</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="ex">kubectl</span> <span class="at">-n</span> applykit get pods,svc,ingress,hpa</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="ex">kubectl</span> <span class="at">-n</span> applykit rollout status deployment/applykit-api</span></code></pre></div>
+<h3 id="enable-the-private-model">Enable the private model</h3>
+<p>Generate access keys as in section 3. On each grant, rotation or revocation, update the mounted Secret from your authoritative list.</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="ex">kubectl</span> <span class="at">-n</span> applykit create secret generic applykit-access <span class="at">--from-file</span><span class="op">=</span>users.json=.private/access/users.json <span class="at">--dry-run</span><span class="op">=</span>client <span class="at">-o</span> yaml <span class="kw">|</span> <span class="ex">kubectl</span> apply <span class="at">--server-side</span> <span class="at">-f</span> <span class="at">-</span></span></code></pre></div>
+<p>Set ai.enabled to true and ai.existingSecret to applykit-access in values-private.yaml. Review CPU, memory, model name, volume size and storage class. The pod downloads a missing model on startup and checks that it is present before becoming ready. Permit model download and DNS or prepopulate the volume. The PVC is retained on uninstall. Use your cluster's storage and encryption policies. Secrets can take time to propagate to all pods. Verify revoked credentials against every replica and restart the gateway rollout if urgent.</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="ex">helm</span> upgrade applykit deploy/chart <span class="at">-n</span> applykit <span class="at">-f</span> values-private.yaml <span class="at">--atomic</span> <span class="at">--timeout</span> 30m</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="ex">kubectl</span> <span class="at">-n</span> applykit rollout status deployment/applykit-model</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="ex">kubectl</span> <span class="at">-n</span> applykit get pods,networkpolicy,pvc</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-fsS</span> https://YOUR_HOST/readyz</span></code></pre></div>
+<p>Do not create an Ingress for the model. Enforce namespace isolation and TLS between workloads if required by your threat model. The gateway and model communicate over private HTTP by default. Cluster mode and Compose each need their own copy of the access list.</p>
+<h2 id="6-test-gates-and-monitoring">6. Test gates and monitoring</h2>
+<div class="sourceCode" id="cb10"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="ex">npm</span> ci</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="ex">npx</span> playwright-core install chromium <span class="at">--no-shell</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="ex">npm</span> run release</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> deploy/smoke.sh</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> deploy/check.sh</span></code></pre></div>
+<p>The release tests include offline extension workflows, two separate API credentials, credential rotation and expiry, malformed metadata, throttling, upstream timeout, browser opt-in and disconnection. The browser and Compose tests use simulated model responses. The Compose smoke test builds a test stack on loopback port 18787 and removes its isolated resources. The chart script uses Helm and kubeconform with Kubernetes 1.32 schemas. GitHub Actions runs these checks on pull requests and pushes without deploying anything. The release ZIP is dist/applykit-store.zip. Publish this file through the Chrome Web Store using GUIDE.md.</p>
+<p>For a real model smoke test with a separate local Ollama process on port 11434, run <code>LIVE_MODEL=qwen2.5:0.5b node tools/smoke.mjs</code>. The script starts a temporary gateway and uses a fictional question. It does not connect to your deployed service. Verify the deployed path separately with the practice form and two independent browser profiles.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Route or signal</th>
+<th>Interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>GET /healthz</td>
+<td>Gateway process can respond.</td>
+</tr>
+<tr class="even">
+<td>GET /readyz</td>
+<td>Gateway accepts traffic and, in AI mode, can read the access list. Test inference separately.</td>
+</tr>
+<tr class="odd">
+<td>GET /v1/session</td>
+<td>Authenticated session check. No user profile returned.</td>
+</tr>
+<tr class="even">
+<td>POST /v1/match</td>
+<td>Authenticated, bounded list of field descriptions. Response is a list of allowed keys or nulls.</td>
+</tr>
+<tr class="odd">
+<td>401</td>
+<td>Invalid, expired or revoked key.</td>
+</tr>
+<tr class="even">
+<td>400, 413, 415</td>
+<td>Invalid payload, over 16 KiB, or wrong media type.</td>
+</tr>
+<tr class="odd">
+<td>429</td>
+<td>User or process capacity exhausted. Respect Retry-After.</td>
+</tr>
+<tr class="even">
+<td>502, 503, 504</td>
+<td>Upstream failure, unavailable service, or model timeout. Ordinary local fill remains available.</td>
+</tr>
+</tbody>
+</table>
+<p>Monitor the minute-by-minute cumulative counter snapshots in gateway stdout, ingress status codes, request latency, container restarts, disk capacity, model memory and queue saturation. Counters reset on restart. Configure alerts at your monitoring provider. The gateway does not log prompts or tokens. Review proxy and inference server logs independently.</p>
+<p>Limits default to 10 requests per user per calendar minute and two concurrent requests per gateway replica in the AI deployments. Each user can have one active inference on each replica. The quotas are per replica. Add edge abuse controls and cluster-wide quotas if strict total limits or billing are needed. Scaling the gateway does not increase model throughput. Load-test representative questions, establish latency and error targets and size inference before opening more invitations.</p>
+<h2 id="7-staging-and-rollback-checklist">7. Staging and rollback checklist</h2>
+<ul>
+<li>Confirm the public service uses a valid certificate and plain HTTP redirects to HTTPS. Verify 11434 is inaccessible externally and no real private data is in the example pages.</li>
+<li>Confirm separate users can work concurrently, a revoked key fails, and suggestions remain unchecked. Test page changes and offline mode. Verify both practice and live forms using only authorized fictional test data without submitting.</li>
+<li>Verify ingress timeouts, credential propagation, rolling updates, pod eviction, a stopped model and recovery. Test restoring access lists from backups and keep the most recent revocations.</li>
+<li>On Compose keep a copy of the previous image tag and Git revision. Return to the previous reviewed revision and run the same stack command with --build. Preserve .env and .private. Kubernetes operators can use <code>helm history applykit -n applykit</code> followed by <code>helm rollback applykit REVISION -n applykit --wait --timeout 15m</code>. Rollback does not restore a separately managed Secret or deleted volume.</li>
+<li>Store releases are independent. To restore previous extension code, submit it as a higher version. Review privacy disclosures and update the hosted policy every time the data path changes.</li>
+</ul>
+<script>
+const nav=document.createElement('nav')
+const list=document.createElement('ul')
+for(const h of document.querySelectorAll('h2')){
+ const li=document.createElement('li')
+ const link=document.createElement('a')
+ link.href='#'+h.id
+ link.textContent=h.textContent
+ li.append(link)
+ list.append(li)
+}
+nav.append(list)
+document.querySelector('h1').after(nav)
+for(const pre of document.querySelectorAll('pre')){
+ const button=document.createElement('button')
+ button.textContent='Copy'
+ button.onclick=async()=>{
+   const code=pre.querySelector('code')
+   try{await navigator.clipboard.writeText(code.textContent);button.textContent='Copied'}
+   catch{window.getSelection().selectAllChildren(code);button.textContent='Press Ctrl+C'}
+   setTimeout(()=>button.textContent='Copy',2000)
+ }
+ pre.prepend(button)
+}
+</script></html>

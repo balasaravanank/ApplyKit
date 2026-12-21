@@ -1,0 +1,15 @@
+node_modules/
+dist/
+scratch/
+*.log
+/*.png
+.env
+.env.*
+*.pem
+*.key
+*.zip
+.DS_Store
+.private/
+*.kubeconfig
+values-private.yaml
+!.env.example

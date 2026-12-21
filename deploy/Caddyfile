@@ -1,0 +1,11 @@
+{$PUBLIC_HOST} {
+    header Strict-Transport-Security "max-age=31536000"
+    request_body {
+        max_size 16KB
+    }
+    reverse_proxy gateway:8080 {
+        transport http {
+            response_header_timeout 115s
+        }
+    }
+}

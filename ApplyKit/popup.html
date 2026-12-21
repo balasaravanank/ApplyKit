@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>ApplyKit</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="popup.css">
+<body>
+<div class="row top"><div class="brand"><img src="icon.png" alt="">ApplyKit</div><button class="plain" id="edit" hidden><i data-icon="edit"></i>Edit profile</button></div>
+<div id="welcome" hidden>
+<div class="art">
+<svg viewBox="0 0 330 135" aria-hidden="true">
+<circle cx="165" cy="70" r="92" fill="#e9e5ff"/><circle cx="165" cy="70" r="66" fill="#e0dbff"/>
+<path d="M-8 91C88 112 109 44 71 58S75 154 197 57" stroke="#9184ed" stroke-width="2" stroke-dasharray="5 6"/>
+<path d="M113 57L220 21 184 118 159 78Z" fill="#6250eb"/>
+<path d="M151 100L151 72 220 21 159 78Z" fill="#b9b0ff"/><path d="M151 100L159 78 170 94Z" fill="#4031ab"/>
+<path d="M252 59q0 13 12 13-12 0-12 12 0-12-12-12 12 0 12-13M109 20q0 8 8 8-8 0-8 8 0-8-8-8 8 0 8-8" fill="#faaa42"/>
+</svg>
+</div>
+<h1>Your application profile</h1>
+<p>Import your résumé once. Review the fields we find on each job application.</p>
+<button class="primary" id="create">Set up my profile<i data-icon="arrow"></i></button>
+</div>
+<div id="ready" hidden>
+<div class="person"><div id="avatar"></div><div><b id="name"></b><small id="info"></small></div></div>
+<div id="scan" class="row"><h2 id="heading">Reading this page…</h2><button id="refresh" title="Scan again" aria-label="Scan again"><i data-icon="refresh"></i></button></div>
+<div id="panel" hidden>
+<div class="tabs"><button id="matched" aria-pressed="true">Matched</button><button id="skipped" aria-pressed="false">Check manually</button></div>
+<div class="list" id="matches"></div>
+<div class="list" id="manual" hidden></div>
+</div>
+<details id="aiPanel" hidden>
+<summary id="aiTitle">Review with local AI</summary>
+<p id="aiInfo"></p><pre id="payload"></pre><button id="ask">Match these fields</button>
+<small id="aiMessage" role="status"></small>
+</details>
+<div id="file" hidden><label><input type="checkbox" id="attach"><i data-icon="file"></i><span>Attach résumé<small id="filename"></small></span></label></div>
+<button class="primary" id="fill" disabled><i data-icon="spark"></i><span id="action">Fill application</span></button>
+<p id="result" role="status">Review your answers before submitting.</p>
+<div id="site" hidden>
+<label class="row"><span>Autofill on page load<small id="host"></small></span><input type="checkbox" id="auto" role="switch"></label>
+</div>
+</div>
+<div class="secure"><i data-icon="lock"></i>Saved on this device</div>
+<script type="module" src="popup.js"></script>
+</body></html>

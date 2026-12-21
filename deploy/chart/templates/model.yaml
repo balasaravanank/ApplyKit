@@ -1,0 +1,99 @@
+{{- if .Values.ai.enabled }}
+{{- $model := printf "%s-model" .Release.Name }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $model }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- if .Values.ai.storageClass }}
+  storageClassName: {{ .Values.ai.storageClass | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.ai.storageSize }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $model }}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: {{ $model }}}
+  template:
+    metadata:
+      labels: {app: {{ $model }}}
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets: {{ .Values.imagePullSecrets | toJson }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: ollama
+          image: {{ .Values.ai.image | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          env:
+            - {name: HOME, value: /data}
+            - {name: OLLAMA_HOST, value: "0.0.0.0:11434"}
+            - {name: OLLAMA_MODELS, value: /data/models}
+            - {name: OLLAMA_NO_CLOUD, value: "1"}
+            - {name: OLLAMA_MAX_QUEUE, value: "8"}
+            - {name: MODEL_NAME, value: {{ .Values.ai.model | quote }}}
+          ports: [{name: model, containerPort: 11434}]
+          resources: {{ .Values.ai.resources | toJson }}
+          livenessProbe:
+            httpGet: {path: /, port: model}
+            timeoutSeconds: 5
+            periodSeconds: 30
+          readinessProbe:
+            exec:
+              command: ["/bin/sh","-c","ollama show \"$MODEL_NAME\" >/dev/null"]
+            timeoutSeconds: 10
+            periodSeconds: 20
+          lifecycle:
+            postStart:
+              exec:
+                command: ["/bin/sh","-ec","until ollama list >/dev/null 2>&1; do sleep 2; done; ollama show \"$MODEL_NAME\" >/dev/null 2>&1 || ollama pull \"$MODEL_NAME\""]
+          volumeMounts:
+            - {name: cache, mountPath: /data}
+            - {name: temp, mountPath: /tmp}
+      volumes:
+        - name: cache
+          persistentVolumeClaim: {claimName: {{ $model }}}
+        - name: temp
+          emptyDir: {sizeLimit: 2Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $model }}
+spec:
+  type: ClusterIP
+  selector: {app: {{ $model }}}
+  ports: [{name: model, port: 11434, targetPort: model}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $model }}
+spec:
+  podSelector:
+    matchLabels: {app: {{ $model }}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app: {{ .Release.Name }}-api}
+      ports: [{protocol: TCP, port: 11434}]
+{{- end }}

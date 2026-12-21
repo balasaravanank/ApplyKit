@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "ApplyKit – Job application autofill",
+  "version": "3.1.0",
+  "description": "Import your résumé and fill job applications with a saved local profile.",
+  "minimum_chrome_version": "132",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "optional_host_permissions": ["http://127.0.0.1/*", "https://*/*"],
+  "options_page": "profile.html",
+  "icons": {"128":"icon.png"},
+  "action": {"default_popup":"popup.html","default_icon":"icon.png","default_title":"ApplyKit"}
+}

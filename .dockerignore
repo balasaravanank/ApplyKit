@@ -1,0 +1,9 @@
+**
+!api
+!api/gateway.mjs
+!api/index.html
+!api/access.mjs
+!tools
+!tools/demo.html
+!store
+!store/privacy.html

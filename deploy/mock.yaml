@@ -1,0 +1,20 @@
+# Local integration tests only. No real user data or model downloads.
+services:
+  ollama:
+    image: applykit-gateway:3.1.0
+    user: "1000:1000"
+    entrypoint:
+      - node
+      - -e
+      - |
+        require('node:http').createServer((req,res)=>{
+          if(req.url==='/api/chat' && !req.headers.authorization){
+            res.end(JSON.stringify({message:{content:'{"q0":"start"}'}}))
+          }else res.end('ok')
+        }).listen(11434)
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:11434/').then(r=>process.exit(r.ok?0:1))"]
+      interval: 2s
+    volumes: !reset []
+    mem_limit: 128m
+    cpus: 0.5

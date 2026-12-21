@@ -1,0 +1,123 @@
+{{- $name := printf "%s-api" .Release.Name }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+spec:
+  {{- if not .Values.autoscale.enabled }}
+  replicas: {{ .Values.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: {{ $name }}}
+  template:
+    metadata:
+      labels: {app: {{ $name }}}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 125
+      imagePullSecrets: {{ .Values.imagePullSecrets | toJson }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {app: {{ $name }}}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: gateway
+          image: {{ .Values.image | quote }}
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          ports: [{name: http, containerPort: 8080}]
+          resources: {{ .Values.resources | toJson }}
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 2
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 15
+            timeoutSeconds: 3
+          env:
+            - {name: AI_ENABLED, value: {{ .Values.ai.enabled | quote }}}
+            {{- if .Values.ai.enabled }}
+            - {name: MODEL, value: {{ .Values.ai.model | quote }}}
+            - {name: MAX_INFLIGHT, value: {{ .Values.ai.maxInflight | quote }}}
+            - {name: PER_USER_RPM, value: {{ .Values.ai.perUserRPM | quote }}}
+            - {name: TIMEOUT_MS, value: {{ .Values.ai.timeoutMS | quote }}}
+            - {name: OLLAMA_URL, value: "http://{{ .Release.Name }}-model:11434"}
+          volumeMounts:
+            - {name: access, mountPath: /run/access, readOnly: true}
+      volumes:
+        - name: access
+          secret:
+            secretName: {{ required "Set ai.existingSecret to a Secret containing users.json" .Values.ai.existingSecret | quote }}
+            defaultMode: 288
+            items: [{key: users.json, path: users.json}]
+            {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  type: ClusterIP
+  selector: {app: {{ $name }}}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {app: {{ $name }}}
+{{- if .Values.autoscale.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: {{ $name }}}
+  minReplicas: {{ .Values.autoscale.min }}
+  maxReplicas: {{ .Values.autoscale.max }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: {{ .Values.autoscale.targetCPU }}}
+{{- end }}
+{{- if .Values.ingress.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $name }}
+  annotations: {{ .Values.ingress.annotations | toJson }}
+spec:
+  ingressClassName: {{ required "Set ingress.className" .Values.ingress.className | quote }}
+  tls:
+    - hosts: [{{ required "Set ingress.host" .Values.ingress.host | quote }}]
+      secretName: {{ required "Set ingress.tlsSecret" .Values.ingress.tlsSecret | quote }}
+  rules:
+    - host: {{ .Values.ingress.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: {name: {{ $name }}, port: {number: 80}}
+{{- end }}

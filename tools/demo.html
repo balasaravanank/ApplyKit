@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>ApplyKit practice application</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7fd;color:#222039;font:15px/1.5 system-ui}main{max-width:800px;padding:26px;margin:auto}
+b{color:#5a43d8;font-size:13px}h1{margin:4px 0}p{color:#505472;margin:5px 0 16px}
+form{border:1px solid #e1e2ee;border-radius:16px;padding:24px;background:white;display:grid;gap:15px;grid-template-columns:1fr 1fr}
+label{font-size:13px;font-weight:600}input,select,textarea{width:100%;display:block;border-radius:8px;padding:9px;border:1px solid #c9cbe0;font:14px system-ui;margin-top:6px}
+input:valid:not(:placeholder-shown):not([type=file]){background:#f2faf6}
+details{margin:16px 0;color:#4e5272}summary{cursor:pointer}button{cursor:pointer;border:none;border-radius:8px;color:#5746da;background:#f1efff;padding:11px;font-weight:600}
+@media(max-width:670px){form{grid-template-columns:1fr}}
+</style>
+<main><b>ApplyKit &nbsp; / &nbsp; Practice application</b>
+<h1>Graduate product designer</h1><p>Use the fictional sample résumé. Open ApplyKit and fill the form. This page has no submission endpoint.</p>
+<form autocomplete="off">
+<label>First name<input placeholder=" "></label><label>Last name<input placeholder=" "></label>
+<label>Email address<input type="email" placeholder=" "></label><label>Phone number<input type="tel" placeholder=" "></label>
+<label>State<select><option value="">Select</option><option value="CA">California</option></select></label>
+<label>City<input value="Keep this value"></label>
+<label>Current company<input placeholder=" "></label><label>LinkedIn URL<input type="url" placeholder=" "></label>
+<label>Reference email<input type="email" placeholder="Leave blank"></label><label>Résumé<input type="file" accept=".pdf,.txt,.docx"></label>
+<label>Why do you want to work here?<textarea rows="2" placeholder="Answer manually"></textarea></label>
+<label>What is the earliest day you could join our team?<input type="date"></label>
+<button type="reset">Reset practice form</button>
+</form>
+<details><summary>Expected with the unchanged sample and AI off</summary>
+<p>Seven fields should fill. California should be selected. City stays unchanged. Reference email, the motivation question and the date stay blank. The file appears only when you choose Attach résumé. For the optional AI check, save an available start date in your profile and review the suggested match.</p></details>
+</main></html>
