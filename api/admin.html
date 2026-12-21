@@ -1,0 +1,72 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>ApplyKit Admin</title>
+<style>
+body{margin:0 auto;padding:5vh 5vw;max-width:900px;font:16px/1.5 system-ui;color:#1b1c37;background:#f6f6fe}
+h1{font-size:2rem;letter-spacing:-.03em;margin-bottom:0}
+h2{font-size:1.1rem;margin:2rem 0 .5rem}
+b{color:#5846d9}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #e2e1ef}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid #f0f0f8}
+th{background:#f8f8ff;font-size:.85rem;color:#505472}
+tr:last-child td{border-bottom:none}
+.card{background:#fff;border-radius:12px;padding:20px;margin:1rem 0;border:1px solid #e2e1ef;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+.stat{text-align:center}.stat .n{font-size:2rem;font-weight:700;color:#5846d9}.stat .l{font-size:.8rem;color:#505472}
+form{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:1rem 0}
+input{padding:8px 12px;border:1px solid #d0cfe8;border-radius:8px;font:inherit;width:160px}
+button{padding:8px 16px;background:#5846d9;color:#fff;border:none;border-radius:8px;cursor:pointer;font:inherit}
+button.rev{background:#e53935}
+#key{background:#1b1c37;color:#a3ffa3;padding:12px 16px;border-radius:8px;font-family:monospace;word-break:break-all;display:none;margin:1rem 0}
+#msg{color:#e53935;margin:.5rem 0;min-height:1.2em}
+</style>
+<b>ApplyKit</b> <span style="color:#505472;font-size:.9rem">Admin</span>
+<h1>Dashboard</h1>
+<h2>Live stats</h2>
+<div class="card" id="stats"><div class="stat"><div class="n">…</div><div class="l">loading</div></div></div>
+<h2>Users</h2>
+<table><thead><tr><th>ID</th><th>Expires</th><th></th></tr></thead><tbody id="users"><tr><td colspan="3">Loading…</td></tr></tbody></table>
+<h2>Invite user</h2>
+<form id="grantForm">
+  <input name="id" placeholder="User ID" required pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}">
+  <input name="days" type="number" value="30" min="1" max="365" style="width:80px">
+  <button type="submit">Generate key</button>
+</form>
+<div id="key"></div>
+<div id="msg"></div>
+<script>
+const tok=()=>sessionStorage.getItem('admin_token')||(sessionStorage.setItem('admin_token',prompt('Admin secret:')||''),sessionStorage.getItem('admin_token'))
+const h=()=>({'content-type':'application/json',authorization:'Bearer '+tok()})
+const fmt=ms=>ms?new Date(ms).toLocaleDateString():'—'
+async function load(){
+  try{
+    const [s,u]=await Promise.all([
+      fetch('/admin/stats',{headers:h()}).then(r=>r.json()),
+      fetch('/admin/users',{headers:h()}).then(r=>r.json())
+    ])
+    document.getElementById('stats').innerHTML=
+      ['requests','success','rejected','errors','inflight'].map(k=>
+        `<div class="stat"><div class="n">${s[k]??0}</div><div class="l">${k}</div></div>`).join('')
+    document.getElementById('users').innerHTML=
+      (u.users?.length?u.users.map(u=>
+        `<tr><td>${u.id}</td><td>${fmt(u.expires)}</td><td><button class="rev" onclick="revoke('${u.id}')">Revoke</button></td></tr>`
+      ).join(''):'<tr><td colspan="3">No users yet</td></tr>')
+  }catch(e){document.getElementById('msg').textContent='Load failed — wrong secret?'}
+}
+async function revoke(id){
+  if(!confirm('Revoke '+id+'?'))return
+  const r=await fetch('/admin/revoke',{method:'POST',headers:h(),body:JSON.stringify({id})})
+  document.getElementById('msg').textContent=r.ok?'Revoked '+id:(await r.json()).hint||'Error'
+  if(r.ok)load()
+}
+document.getElementById('grantForm').onsubmit=async e=>{
+  e.preventDefault()
+  const id=e.target.id.value,days=Number(e.target.days.value)
+  const r=await fetch('/admin/grant',{method:'POST',headers:h(),body:JSON.stringify({id,days})})
+  const body=await r.json()
+  const keyEl=document.getElementById('key'),msg=document.getElementById('msg')
+  if(r.ok){keyEl.textContent=body.key;keyEl.style.display='block';msg.textContent='Key shown once — copy it now.'}
+  else{keyEl.style.display='none';msg.textContent=body.hint||'Error: '+JSON.stringify(body)}
+  if(r.ok)load()
+}
+load()
+setInterval(load,15000)
+</script>

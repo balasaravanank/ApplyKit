@@ -72,6 +72,34 @@ test('limits are independent across accounts',async t=>{
  assert.equal((await send(a)).status,429)
  assert.equal((await send(b)).status,200)
 })
+test('admin returns 404 when ADMIN_SECRET not set',async t=>{
+ const {origin}=await setup(t,{AI_ENABLED:'false'})
+ assert.equal((await fetch(origin+'/admin')).status,404)
+ assert.equal((await fetch(origin+'/admin/stats')).status,404)
+})
+test('admin returns 404 with wrong secret',async t=>{
+ const {origin}=await setup(t,{AI_ENABLED:'false',ADMIN_SECRET:'correctsecret'})
+ assert.equal((await fetch(origin+'/admin',{headers:{authorization:'Bearer wrongsecret'}})).status,404)
+ assert.equal((await fetch(origin+'/admin/stats',{headers:{authorization:'Bearer wrongsecret'}})).status,404)
+})
+test('admin stats returns snapshot with correct secret',async t=>{
+ const {origin}=await setup(t,{AI_ENABLED:'false',ADMIN_SECRET:'correctsecret'})
+ const res=await fetch(origin+'/admin/stats',{headers:{authorization:'Bearer correctsecret'}})
+ assert.equal(res.status,200)
+ const body=await res.json()
+ assert.ok('requests' in body && 'errors' in body)
+})
+test('admin grant creates a key and revoke removes it',async t=>{
+ const {origin,file}=await setup(t,{AI_ENABLED:'false',ADMIN_SECRET:'correctsecret'})
+ const h={authorization:'Bearer correctsecret','content-type':'application/json'}
+ const gr=await fetch(origin+'/admin/grant',{method:'POST',headers:h,body:JSON.stringify({id:'test-u1',days:1})})
+ assert.equal(gr.status,200)
+ const {key}=await gr.json()
+ assert.ok(key?.startsWith('ak_'))
+ const rv=await fetch(origin+'/admin/revoke',{method:'POST',headers:h,body:JSON.stringify({id:'test-u1'})})
+ assert.equal(rv.status,200)
+ assert.deepEqual(await rv.json(),{ok:true})
+})
 test('bounded concurrency, timeout recovery and draining',async t=>{
  const {send,a,b,state,app}=await setup(t,{MAX_INFLIGHT:'1',TIMEOUT_MS:'350'})
  let release

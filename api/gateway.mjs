@@ -1,7 +1,8 @@
 import {createServer} from 'node:http'
 import {readFileSync,statSync} from 'node:fs'
+import {timingSafeEqual} from 'node:crypto'
 import {pathToFileURL} from 'node:url'
-import {digest,entries} from './access.mjs'
+import {digest,entries,edit} from './access.mjs'
 
 const fields=new Set('first middle last full preferred email phone city state zip country location linkedin github portfolio website title company years skills school degree major grad gpa notice start'.split(' '))
 const types=new Set(['text','textarea','email','url','tel','date','number','select-one'])
@@ -35,7 +36,16 @@ export function gateway(env=process.env){
  const model=env.MODEL||'qwen2.5:7b'
  if(!['http:','https:'].includes(upstream.protocol)||upstream.origin!==upstream.href.slice(0,-1)||!/^[a-zA-Z0-9._:/-]{1,120}$/.test(model)||/cloud/i.test(model))throw Error('Check local model settings')
  const cap=number(env.MAX_INFLIGHT??4,256),rpm=number(env.PER_USER_RPM??10,1000),timeout=number(env.TIMEOUT_MS??60000,110000)
- const pages=new Map([['/','api/index.html'],['/privacy','store/privacy.html'],['/practice','tools/demo.html']].map(([url,name])=>[url,readFileSync(new URL('../'+name,import.meta.url))]))
+ const adminSecret=env.ADMIN_SECRET||''
+ const adminBuf=adminSecret?Buffer.from(adminSecret):null
+ function checkAdmin(req){
+   if(!adminBuf)return false
+   const token=req.headers.authorization?.match(/^Bearer (.+)$/)?.[1]||''
+   const given=Buffer.alloc(adminBuf.length)
+   Buffer.from(token).copy(given)
+   return timingSafeEqual(given,adminBuf)
+ }
+ const pages=new Map([['/','api/index.html'],['/privacy','store/privacy.html'],['/practice','tools/demo.html'],['/admin','api/admin.html']].map(([url,name])=>[url,readFileSync(new URL('../'+name,import.meta.url))]))
  const quota=new Map(),busy=new Set(),totals={requests:0,success:0,rejected:0,errors:0}
  let users,version,draining=false
  function refresh(){
@@ -97,6 +107,41 @@ export function gateway(env=process.env){
      if(req.method==='GET'&&route==='/readyz'){
        if(ai)try{refresh()}catch{return send(503,{ready:false})}
        return send(draining?503:200,{ready:!draining,matching:ai})
+     }
+     if(route==='/admin'||route.startsWith('/admin/')){
+       if(!checkAdmin(req))throw fail(404)
+       if(req.method==='GET'&&route==='/admin')return send(200,pages.get('/admin'),'text/html')
+
+       if(req.method==='GET'&&route==='/admin/stats'){
+         try{refresh()}catch{}
+         return send(200,{...server.snapshot(),users:[...(users?.values()??[])].map(e=>({id:e.id,expires:e.expires}))})
+       }
+       if(req.method==='GET'&&route==='/admin/users'){
+         try{refresh()}catch{return send(503,{error:503})}
+         return send(200,{users:[...users.values()].map(e=>({id:e.id,expires:e.expires}))})
+       }
+       if(req.method==='POST'&&route==='/admin/grant'){
+         const body=await json(req,1024,400)
+         if(!body?.id||!body?.days)throw fail(400)
+         let key
+         try{key=edit(file,'grant',body.id,Number(body.days))}catch(e){
+           if(e.code==='EROFS'||e.code==='EACCES'||e.code==='EPERM')return send(409,{error:'readonly',hint:'Update the access Secret via kubectl'})
+           throw fail(400)
+         }
+         try{refresh()}catch{}
+         return send(200,{key})
+       }
+       if(req.method==='POST'&&route==='/admin/revoke'){
+         const body=await json(req,512,400)
+         if(!body?.id)throw fail(400)
+         try{edit(file,'revoke',body.id)}catch(e){
+           if(e.code==='EROFS'||e.code==='EACCES'||e.code==='EPERM')return send(409,{error:'readonly',hint:'Update the access Secret via kubectl'})
+           throw fail(400)
+         }
+         try{refresh()}catch{}
+         return send(200,{ok:true})
+       }
+       throw fail(404)
      }
      if(req.method==='GET'&&pages.has(route))return send(200,pages.get(route),'text/html')
      if(!((route==='/v1/session'&&req.method==='GET')||(route==='/v1/match'&&req.method==='POST')))throw fail(404)
