@@ -109,8 +109,8 @@ export function gateway(env=process.env){
        return send(draining?503:200,{ready:!draining,matching:ai})
      }
      if(route==='/admin'||route.startsWith('/admin/')){
-       if(!checkAdmin(req))throw fail(404)
        if(req.method==='GET'&&route==='/admin')return send(200,pages.get('/admin'),'text/html')
+       if(!checkAdmin(req))throw fail(404)
 
        if(req.method==='GET'&&route==='/admin/stats'){
          try{refresh()}catch{}

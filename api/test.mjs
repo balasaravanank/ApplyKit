@@ -72,15 +72,16 @@ test('limits are independent across accounts',async t=>{
  assert.equal((await send(a)).status,429)
  assert.equal((await send(b)).status,200)
 })
-test('admin returns 404 when ADMIN_SECRET not set',async t=>{
+test('admin API returns 404 when ADMIN_SECRET not set',async t=>{
  const {origin}=await setup(t,{AI_ENABLED:'false'})
- assert.equal((await fetch(origin+'/admin')).status,404)
+ assert.equal((await fetch(origin+'/admin')).status,200)
  assert.equal((await fetch(origin+'/admin/stats')).status,404)
 })
-test('admin returns 404 with wrong secret',async t=>{
+test('admin html loads without auth, API endpoints require auth',async t=>{
  const {origin}=await setup(t,{AI_ENABLED:'false',ADMIN_SECRET:'correctsecret'})
- assert.equal((await fetch(origin+'/admin',{headers:{authorization:'Bearer wrongsecret'}})).status,404)
+ assert.equal((await fetch(origin+'/admin')).status,200)
  assert.equal((await fetch(origin+'/admin/stats',{headers:{authorization:'Bearer wrongsecret'}})).status,404)
+ assert.equal((await fetch(origin+'/admin/users',{headers:{authorization:'Bearer wrongsecret'}})).status,404)
 })
 test('admin stats returns snapshot with correct secret',async t=>{
  const {origin}=await setup(t,{AI_ENABLED:'false',ADMIN_SECRET:'correctsecret'})
